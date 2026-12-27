@@ -5,15 +5,15 @@ const lists=p=>p.type==='soup'?`<ul class="words">${p.words.map(w=>`<li data-w="
  :`<div class="two">${['Horizontales','Verticales'].map((t,d)=>`<div><h3>${t}</h3>${p.clues.filter(k=>k.d===d).map(k=>`<p><b>${k.n}.</b> ${esc(k.t)}</p>`).join('')}</div>`).join('')}</div>`;
 
 async function home(){
- if(!me){app.innerHTML=`<div class="two"><div><h1>Crucigramas y sopas de letras para jugar en grupo</h1><p>Crea, comparte el enlace y mira quién termina primero.</p></div>
+ if(!me){app.innerHTML=`<div class="two" style="align-items:center"><div><h1>Crucigramas y sopas de letras para jugar en grupo</h1><p>Crea, comparte el enlace y mira quién termina primero.</p></div>
   <div class="box"><input id="nm" placeholder="Nombre (solo al registrarte)" maxlength="32"><input id="em" type="email" placeholder="Correo"><input id="pw" type="password" placeholder="Contraseña (mínimo 6)">
-  <button id="in">Iniciar sesión</button> <button id="up">Crear cuenta</button></div></div>`;
+  <div class="row"><button id="in">${ic('user')}Iniciar sesión</button><button id="up" class="alt">${ic('plus')}Crear cuenta</button></div></div></div>`;
   const auth=fn=>async()=>{const email=$('#em').value,password=$('#pw').value;const{error}=await fn({email,password,options:{data:{name:$('#nm').value||'Jugador'}}});if(error)alert(error.message)};
   $('#in').onclick=auth(a=>sb.auth.signInWithPassword(a));$('#up').onclick=auth(a=>sb.auth.signUp(a));return}
  const l=ok(await sb.from('activities').select('id,title,puzzle,code,owner').order('created',{ascending:false}));
- app.innerHTML=`<h1>Mis actividades</h1><p><a class="btn" href="#/new/soup">Nueva sopa de letras</a> <a class="btn" href="#/new/cross">Nuevo crucigrama</a></p>`+
- (l.map(a=>`<div class="box"><b>${esc(a.title)}</b> (${a.puzzle.type==='soup'?'sopa de letras':'crucigrama'})<p><button data-copy="p/${a.id}">Copiar enlace para jugar</button> <button data-copy="c/${a.code}">Copiar invitación para colaborar</button></p><a href="#/edit/${a.id}">Editar</a> | <a href="#/rank/${a.id}">Ver resultados</a>${a.owner===me.id?` | <a href="#" data-del="${a.id}">Eliminar</a>`:''}</div>`).join('')||'<p>Aún no tienes actividades. Crea la primera.</p>');
- app.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(location.href.split('#')[0]+'#/'+b.dataset.copy);b.textContent='Enlace copiado'});
+ app.innerHTML=`<h1>Mis actividades</h1><p class="row"><a class="btn" href="#/new/soup">${ic('search')}Nueva sopa de letras</a><a class="btn alt" href="#/new/cross">${ic('grid')}Nuevo crucigrama</a></p><div class="two">`+
+ (l.map(x=>{const soup_=x.puzzle.type==='soup';return `<div class="box"><h3>${ic(soup_?'search':'grid')} ${esc(x.title)}</h3><p style="color:var(--mut)">${soup_?'Sopa de letras':'Crucigrama'}</p><p class="row"><button data-copy="p/${x.id}">${ic('link')}Copiar enlace</button><button class="alt" data-copy="c/${x.code}">${ic('team')}Invitar</button></p><p class="row"><a href="#/edit/${x.id}">${ic('edit')} Editar</a><a href="#/rank/${x.id}">${ic('trophy')} Resultados</a>${x.owner===me.id?`<a href="#" data-del="${x.id}">${ic('trash')} Eliminar</a>`:''}</p></div>`}).join('')||`<div class="box">${ic('plus')} Aún no tienes actividades. Crea la primera.</div>`)+'</div>';
+ app.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{await navigator.clipboard.writeText(location.href.split('#')[0]+'#/'+b.dataset.copy);b.innerHTML=ic('check')+'Copiado'});
  app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async e=>{e.preventDefault();if(confirm('¿Eliminar actividad y resultados?')){ok(await sb.from('activities').delete().eq('id',b.dataset.del));home()}})}
 
 async function editor(type,id){
@@ -21,7 +21,7 @@ async function editor(type,id){
  app.innerHTML=`<h1>${type==='soup'?'Sopa de letras':'Crucigrama'}</h1><div class="two"><div class="box"><label>Título<input id="t" maxlength="80"></label>
  <label>${type==='soup'?'Una palabra por línea':'Una por línea, así: PALABRA: pista'}<textarea id="w"></textarea></label>
  ${type==='soup'?'<label>Tamaño<input id="s" type="number" min="8" max="20" value="12"></label>':''}
- <label><input type="checkbox" id="lk"> Bloquear actividad al cambiar de ventana/pestaña</label><p><button id="gen">Generar vista previa</button> <button id="save">Guardar</button></p><p id="msg" role="status"></p></div><div id="pv" class="box"></div></div>`;
+ <label><input type="checkbox" id="lk"> ${ic('lock')} Bloquear actividad al cambiar de ventana/pestaña</label><p><span class="row"><button id="gen" class="alt">${ic('eye')}Vista previa</button><button id="save">${ic('save')}Guardar</button></span></p><p id="msg" role="status"></p></div><div id="pv" class="box"></div></div>`;
  const show=()=>$('#pv').innerHTML=made?cells(made.puzzle)+lists(made.puzzle):'La vista previa aparece aquí.';
  if(a){$('#t').value=a.title;$('#w').value=a.solution.src;$('#lk').checked=a.lock;if($('#s'))$('#s').value=a.puzzle.g.length}show();
  const gen=()=>{try{const L=parse($('#w').value);if(L.length<2||L.length>30)throw Error('Escribe de 2 a 30 palabras (2 a 20 letras)');
@@ -34,12 +34,12 @@ async function editor(type,id){
 async function play(id,name){
  const key='fz-'+id+'-'+(me?.id||'');
  const d=await rpc('play',{p_activity:id,p_name:name||'',p_attempt:localStorage.getItem(key)});
- if(!d.attempt){app.innerHTML=`<div class="box"><h1>${esc(d.title)}</h1>${d.lock?'<p>Si cambias de ventana o pestaña, la actividad se bloquea.</p>':''}<input id="n" maxlength="32" placeholder="Tu nombre"><button id="go">Empezar</button></div>`;
+ if(!d.attempt){app.innerHTML=`<div class="box center">${ic('play')}<h1>${esc(d.title)}</h1>${d.lock?'<p>Si cambias de ventana o pestaña, la actividad se bloquea.</p>':''}<input id="n" maxlength="32" placeholder="Tu nombre"><button id="go">${ic('play')}Empezar</button></div>`;
   $('#go').onclick=()=>$('#n').value.trim()&&play(id,$('#n').value);return}
  localStorage.setItem(key,d.attempt);
- const end=t=>{cleanup();app.innerHTML=`<div class="box"><h1>${t}</h1><p>${esc(d.name)}</p></div>`};
+ const end=t=>{cleanup();app.innerHTML=`<div class="box center">${ic(t.includes('bloqueada')?'lock':'check')}<h1>${t}</h1>${me?img(me):''}<h3>${esc(d.name)}</h3></div>`};
  if(d.blocked)return end('Actividad bloqueada');if(d.done)return end('Actividad enviada');
- const p=d.puzzle;app.innerHTML=`<div class="play"><h1>${esc(d.title)}</h1><p>${me?img(me)+' ':''}${esc(d.name)}</p><div class="box">${cells(p,true)}</div><div class="box">${lists(p)}</div><button id="send">Enviar actividad</button> <span id="msg" role="status"></span></div>`;
+ const p=d.puzzle;app.innerHTML=`<div class="play"><h1>${esc(d.title)}</h1><p>${me?img(me)+' ':''}${esc(d.name)}</p><div class="two"><div class="box">${cells(p,true)}</div><div class="box">${lists(p)}</div></div><button id="send">${ic('send')}Enviar actividad</button> <span id="msg" role="status"></span></div>`;
  const found=[],area=$('.play');
  const stop=e=>e.preventDefault();['copy','cut','contextmenu','selectstart','dragstart'].forEach(ev=>area.addEventListener(ev,e=>{if(e.target.tagName!=='INPUT'||ev!=='selectstart')stop(e)}));
  if(d.lock){const lock=()=>{rpc('block',{p_attempt:d.attempt});end('Actividad bloqueada')},vis=()=>document.hidden&&lock();
@@ -67,25 +67,28 @@ async function play(id,name){
 async function rank(id){
  const l=await rpc('ranking',{p_activity:id}),ids=l.map(x=>x.usr).filter(Boolean);
  const P=Object.fromEntries((ids.length?ok(await sb.from('profiles').select().in('id',ids)):[]).map(p=>[p.id,p]));let pos=0;
- app.innerHTML=`<h1>Resultados</h1><p><button id="re">Actualizar</button></p><div class="box"><table>${l.map(x=>`<tr><td>${x.seconds!=null?['🥇','🥈','🥉'][pos]||pos+1+'.':''}${x.seconds!=null&&++pos?'':''}</td><td data-u="${x.usr||''}">${img(P[x.usr]||x)} ${esc(x.name)}</td><td>${x.seconds!=null?x.seconds+' s, enviado '+new Date(x.finished).toLocaleTimeString():x.blocked?'Bloqueado':'Jugando'}</td></tr>`).join('')||'<tr><td>Nadie ha entrado todavía.</td></tr>'}</table></div>`;
+ app.innerHTML=`<h1>Resultados</h1><p><button id="re" class="alt">${ic('sync')}Actualizar</button></p><div class="box"><table>${l.map(x=>`<tr><td>${x.seconds!=null?['🥇','🥈','🥉'][pos]||pos+1+'.':''}${x.seconds!=null&&++pos?'':''}</td><td data-u="${x.usr||''}">${img(P[x.usr]||x)} ${esc(x.name)}</td><td>${x.seconds!=null?x.seconds+' s, enviado '+new Date(x.finished).toLocaleTimeString():x.blocked?'Bloqueado':'Jugando'}</td></tr>`).join('')||'<tr><td>Nadie ha entrado todavía.</td></tr>'}</table></div>`;
  $('#re').onclick=()=>rank(id);
- app.querySelectorAll('[data-u]').forEach(t=>t.onclick=()=>{const p=P[t.dataset.u];if(p){const g=$('#dlg');g.innerHTML=card(p);g.showModal();g.onclick=()=>g.close()}})}
+ app.querySelectorAll('[data-u]').forEach(t=>t.onclick=()=>{const p=P[t.dataset.u];if(p){const g=$('#dlg');g.innerHTML=`<div class="profile">${card(p)}</div>`;g.showModal();g.onclick=()=>g.close()}})}
 
 function profile(){
- if(!me)return home();let avatar=me.avatar;
- app.innerHTML=`<h1>Mi perfil</h1><div class="two"><div class="box"><label>Nombre<input id="name" maxlength="32"></label><label>Estado<input id="status" maxlength="60"></label><label>Sobre mí<input id="bio" maxlength="200"></label><label>Color del banner<input id="color" type="color"></label><label>Foto<input id="f" type="file" accept="image/*"></label><button id="save">Guardar perfil</button> <span id="msg"></span></div><div id="pv" class="box" style="padding:0;overflow:hidden"></div></div>`;
- const F=['name','status','bio','color'],val=()=>({...Object.fromEntries(F.map(k=>[k,$('#'+k).value])),avatar}),show=()=>$('#pv').innerHTML=card(val());
- F.forEach(k=>{$('#'+k).value=me[k];$('#'+k).oninput=show});show();
- $('#f').onchange=async e=>{const b=await createImageBitmap(e.target.files[0]),c=document.createElement('canvas'),s=Math.min(b.width,b.height);c.width=c.height=160;
-  c.getContext('2d').drawImage(b,(b.width-s)/2,(b.height-s)/2,s,s,0,0,160,160);avatar=c.toDataURL('image/jpeg',.8);show()};
- $('#save').onclick=async()=>{const v=val();v.name=v.name.trim()||'Jugador';ok(await sb.from('profiles').update(v).eq('id',me.id));Object.assign(me,v);$('#msg').textContent='Perfil guardado'}}
+ if(!me)return home();let{avatar,banner}=me;
+ app.innerHTML=`<div style="max-width:46rem;margin:auto"><div id="pv" class="box profile"></div><div class="box"><label>Nombre<input id="name" maxlength="32"></label><div class="two"><label>${ic('user')} Foto de perfil<input id="fa" type="file" accept="image/*"></label><label>${ic('eye')} Foto de banner<input id="fb" type="file" accept="image/*"></label></div><button id="save">${ic('save')}Guardar perfil</button> <span id="msg" role="status"></span></div></div>`;
+ const show=()=>$('#pv').innerHTML=card({name:$('#name').value,avatar,banner});
+ $('#name').value=me.name;$('#name').oninput=show;show();
+ const load=async(file,w,h)=>{const b=await createImageBitmap(file),c=document.createElement('canvas'),k=Math.max(w/b.width,h/b.height);c.width=w;c.height=h;
+  c.getContext('2d').drawImage(b,(w-b.width*k)/2,(h-b.height*k)/2,b.width*k,b.height*k);return c.toDataURL('image/jpeg',.8)};
+ $('#fa').onchange=async e=>{if(e.target.files[0]){avatar=await load(e.target.files[0],192,192);show()}};
+ $('#fb').onchange=async e=>{if(e.target.files[0]){banner=await load(e.target.files[0],1200,400);show()}};
+ $('#save').onclick=async()=>{const v={name:$('#name').value.trim()||'Jugador',avatar,banner};
+  try{ok(await sb.from('profiles').update(v).eq('id',me.id));Object.assign(me,v);$('#msg').textContent='Perfil guardado'}catch(e){$('#msg').textContent='No se guardó: '+e.message}}}
 
 async function route(){
  cleanup();const[,v,x]=location.hash.split('/');
  try{
   const{data:{session}}=await sb.auth.getSession();
   me=session?ok(await sb.from('profiles').select().eq('id',session.user.id).single()):null;
-  $('#nav').innerHTML=me?`<a href="#/me">${img(me)} ${esc(me.name)}</a> <button id="out">Salir</button>`:'<a href="#/">Entrar</a>';
+  $('#nav').innerHTML=me?`<a href="#/me">${img(me)} ${esc(me.name)}</a> <button id="out" class="alt">${ic('out')}Salir</button>`:`<a href="#/">${ic('user')} Entrar</a>`;
   if(me)$('#out').onclick=()=>sb.auth.signOut();
   if(v==='p')await play(x);
   else if(v==='c'&&me){await rpc('join_collab',{p_code:x});location.hash='#/'}
