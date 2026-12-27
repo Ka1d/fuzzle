@@ -1,0 +1,69 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fuzzle</title>
+<style>
+:root{--bg:#f3f5fa;--card:#fff;--ink:#17213a;--mut:#66708a;--line:#d9deea;--ac:#2f5bea;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#10141f;--card:#1a2030;--ink:#eef1f8;--mut:#9aa4bd;--line:#323b52;--ac:#7593ff}}
+*{box-sizing:border-box}body{margin:0;font:100%/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{position:sticky;top:0;z-index:2;display:flex;gap:1rem;align-items:center;padding:.6rem 1rem;background:color-mix(in srgb,var(--card) 75%,transparent);backdrop-filter:blur(20px);border-bottom:1px solid var(--line)}
+header b{font-size:1.4rem;letter-spacing:-.02em;margin-right:auto}a{color:var(--ac);text-decoration:none}
+main{max-width:62rem;margin:auto;padding:1rem}h1{letter-spacing:-.02em;line-height:1.1}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem;margin-bottom:1rem}
+input,textarea,select{font:inherit;width:100%;padding:.55rem;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);margin:.25rem 0 .75rem}
+input[type=checkbox]{width:auto}textarea{min-height:12rem}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:9px;padding:.55rem 1rem;background:var(--ac);color:#fff;cursor:pointer;display:inline-block}
+button:active{transform:scale(.97)}.two{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));align-items:start}
+.scroll{overflow:auto}.grid{display:grid;gap:2px;justify-content:center;touch-action:none}
+.cell{width:var(--s);height:var(--s);display:grid;place-items:center;background:var(--card);border:1px solid var(--line);font-weight:700;position:relative;text-transform:uppercase}
+.cell input{margin:0;padding:0;border:0;height:100%;text-align:center;text-transform:uppercase;font-weight:700}
+.cell small{position:absolute;top:0;left:2px;font-size:.55rem;color:var(--mut);z-index:1}
+.sel{background:#ffd966!important;color:#000}.hit{background:#8fe0a8;color:#000}
+.words{columns:3;padding:0;list-style:none}.words .ok{text-decoration:line-through;color:var(--mut)}
+.play{user-select:none;-webkit-user-select:none}.play input{user-select:text;-webkit-user-select:text}
+.av{width:2.5rem;height:2.5rem;border-radius:50%;object-fit:cover;background:var(--line);vertical-align:middle}
+dialog{border:0;border-radius:16px;padding:0;width:19rem;background:var(--card);color:var(--ink)}dialog .av{width:5rem;height:5rem;border:5px solid var(--card);margin-top:-2.5rem}
+table{width:100%;border-collapse:collapse}td{padding:.4rem;border-bottom:1px solid var(--line)}
+</style></head><body>
+<header><b><a href="#/">Fuzzle</a></b><nav id="nav"></nav></header><main id="app"></main><dialog id="dlg"></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+// ====== PEGA AQUÍ TUS DOS DATOS DE SUPABASE ======
+const URL_SB='https://mcotrctejbboyfmykvnr.supabase.co', KEY='sb_publishable_6L5sINyzxoEz5Dk4qC47zQ_twFTkVmg';
+const sb=supabase.createClient(URL_SB,KEY);
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let me=null, cleanup=()=>{};
+const rpc=async(f,a)=>{const{data,error}=await sb.rpc(f,a);if(error)throw error;return data};
+const ok=({data,error})=>{if(error)throw error;return data};
+const img=p=>p?.avatar?.startsWith('data:image/')?`<img class="av" src="${esc(p.avatar)}" alt="">`:`<span class="av" style="display:inline-grid;place-items:center">${esc((p?.name||'?')[0])}</span>`;
+const color=c=>/^#[0-9a-f]{6}$/i.test(c)?c:'#5865f2';
+const card=p=>`<div style="background:${color(p.color)};height:5rem"></div><div style="padding:0 1rem 1rem">${img(p)}<h2>${esc(p.name)}</h2><p>${esc(p.status)}</p><div class="box">${esc(p.bio)||'Sin descripción'}</div></div>`;
+
+// ---------- generadores ----------
+const clean=w=>w.toUpperCase().replace(/Ñ/g,'\u0001').normalize('NFD').replace(/[^A-Z\u0001]/g,'').replace(/\u0001/g,'Ñ');
+const parse=t=>t.split('\n').map(l=>{const[w,...c]=l.split(':');return{w:clean(w),h:c.join(':').trim()}}).filter(x=>x.w.length>1&&x.w.length<=20);
+const rnd=n=>Math.random()*n|0;
+function soup(list,size){
+ const n=Math.max(size,...list.map(x=>x.w.length)),D=[[0,1],[1,0],[1,1],[-1,1],[0,-1],[-1,0],[-1,-1],[1,-1]];
+ for(let t=0;t<50;t++){const g=[...Array(n)].map(()=>Array(n).fill(''));
+  const all=[...list].sort((a,b)=>b.w.length-a.w.length).every(({w})=>{for(let k=0;k<400;k++){const[dr,dc]=D[rnd(8)],r=rnd(n),c=rnd(n);
+    if([...w].every((ch,i)=>{const v=g[r+i*dr]?.[c+i*dc];return v===''||v===ch})){[...w].forEach((ch,i)=>g[r+i*dr][c+i*dc]=ch);return true}}return false});
+  if(all)return{puzzle:{type:'soup',g:g.map(r=>r.map(v=>v||'ABCDEFGHIJKLMNÑOPQRSTUVWXYZ'[rnd(27)]).join('')),words:list.map(x=>x.w)},sol:{w:list.map(x=>x.w)}}}
+ throw Error('No caben las palabras: sube el tamaño')}
+function cross(list){
+ const G=new Map(),placed=[],at=(r,c)=>G.get(r+','+c);
+ const fits=(w,r,c,d)=>{const dr=d,dc=1-d;let hits=0;if(at(r-dr,c-dc)||at(r+w.length*dr,c+w.length*dc))return 0;
+  for(let i=0;i<w.length;i++){const y=r+i*dr,x=c+i*dc,v=at(y,x);if(v){if(v!==w[i])return 0;hits++}else if(at(y+dc,x+dr)||at(y-dc,x-dr))return 0}
+  return hits<w.length?hits:0};
+ const put=(x,r,c,d)=>{[...x.w].forEach((ch,i)=>G.set((r+i*d)+','+(c+i*(1-d)),ch));placed.push({...x,r,c,d})};
+ let rest=[...list].sort((a,b)=>b.w.length-a.w.length);put(rest.shift(),0,0,0);
+ for(let go=true;go;){go=false;for(const x of rest){let best;
+   for(const p of placed)for(let i=0;i<p.w.length;i++)for(let j=0;j<x.w.length;j++)if(p.w[i]===x.w[j]){
+    const d=1-p.d,r=p.r+i*p.d-j*d,c=p.c+i*(1-p.d)-j*(1-d),h=fits(x.w,r,c,d);if(h&&(!best||h>best.h))best={r,c,d,h}}
+   if(best){put(x,best.r,best.c,best.d);rest=rest.filter(y=>y!==x);go=true}}}
+ if(rest.length)throw Error('No se pueden cruzar: '+rest.map(x=>x.w).join(', '));
+ const K=[...G.keys()].map(k=>k.split(',').map(Number)),r0=Math.min(...K.map(k=>k[0])),c0=Math.min(...K.map(k=>k[1])),
+  H=Math.max(...K.map(k=>k[0]))-r0+1,W=Math.max(...K.map(k=>k[1]))-c0+1;
+ const g=[...Array(H)].map((_,r)=>[...Array(W)].map((_,c)=>at(r+r0,c+c0)||'.').join(''));
+ let n=0,last='';const clues=placed.map(p=>({...p,r:p.r-r0,c:p.c-c0})).sort((a,b)=>a.r-b.r||a.c-b.c).map(p=>{const k=p.r+','+p.c;if(k!==last){n++;last=k}return{n,r:p.r,c:p.c,d:p.d,t:p.h}});
+ return{puzzle:{type:'cross',g:g.map(r=>r.replace(/[^.]/g,'#')),clues},sol:{g}}}
+</script>
+<script src="app.js"></script></body></html>
