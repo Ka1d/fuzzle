@@ -87,6 +87,14 @@ input,textarea{background:var(--card)}input:focus,textarea:focus,.dd:focus-visib
 .toast{position:fixed;right:1rem;top:4.5rem;z-index:9;display:flex;gap:.7rem;align-items:center;max-width:22rem;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:1rem;box-shadow:0 14px 40px #0003;animation:pop .3s}.toast .i{color:var(--ac)}
 .ready{box-shadow:0 0 0 4px var(--soft)}td button{margin:.1rem}
 @media(max-width:56rem){.edit,.body{grid-template-columns:minmax(0,1fr)}.side{position:static;max-height:none;padding:.4rem}.body{padding:.4rem}.tip{display:none}.clue{display:block}.game .scroll{padding-top:.2rem}.grid{padding:5px}.wr{grid-template-columns:1.6rem 1fr auto}.wr input[data-k=h]{grid-column:2;grid-row:2}.cols{grid-template-columns:1fr}td{display:inline-block;border:0}tr{display:block;border-bottom:1px solid var(--line)}}
+
+.skin{position:relative;isolation:isolate}.bgl{position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}.bgl i{display:block;width:100%;height:100%;background-size:cover}
+#pv.moving{cursor:grab;touch-action:none;user-select:none;outline:2px dashed var(--ac)}#pv.moving>:not(.bgl){opacity:.3;pointer-events:none}
+input[type=range]{-webkit-appearance:none;appearance:none;padding:0;border:0;height:8px;border-radius:99px;background:var(--line);margin:.7rem 0 1rem}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 6px #0006;cursor:pointer}input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:#fff;box-shadow:0 1px 6px #0006}
+input[type=range].hue{background:linear-gradient(90deg,red,#ff0,#0f0,#0ff,#00f,#f0f,red)}input[type=range].lum{background:linear-gradient(90deg,#000,#888,#fff)}
+.dot{display:inline-block;width:1.3rem;height:1.3rem;border-radius:50%;margin-right:.6rem;vertical-align:-.3rem;box-shadow:inset 0 0 0 1px #0003}
+.cp{width:17rem;padding:.9rem;max-height:calc(100vh - 16px);overflow:auto}.sw{display:grid;grid-template-columns:repeat(6,1fr);gap:.45rem;margin-bottom:.8rem}.ddm .sw button{width:100%;min-height:0;aspect-ratio:1;padding:0;border-radius:50%;box-shadow:inset 0 0 0 1px #0003}.ddm .sw button:hover,.ddm .sw button:focus{transform:scale(1.15);outline:2px solid var(--ac)}.cp .hex{margin:0}
+#pv:has(>.bgl)>:is(.cols,.words,h3,p){background:color-mix(in srgb,var(--card) 90%,transparent);border-radius:12px;padding:.5rem .8rem}
 </style></head><body>
 <header><b><a href="#/"><svg class="i" viewBox="0 0 24 24"><path d="M4 4h6v2a2 2 0 1 0 4 0V4h6v6h-2a2 2 0 1 0 0 4h2v6H4z"/></svg> Fuzzle</a></b><nav id="nav"></nav></header><main id="app"></main><dialog id="dlg"></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -136,4 +144,4 @@ function cross(list){
  let n=0,last='';const clues=placed.map(p=>({...p,r:p.r-r0,c:p.c-c0})).sort((a,b)=>a.r-b.r||a.c-b.c).map(p=>{const k=p.r+','+p.c;if(k!==last){n++;last=k}return{n,r:p.r,c:p.c,d:p.d,t:p.h}});
  return{puzzle:{type:'cross',g:g.map(r=>r.replace(/[^.]/g,'#')),clues},sol:{g}}}
 </script>
-<script src="app.js?v=5"></script></body></html>
+<script src="app.js?v=6"></script></body></html>

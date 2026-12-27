@@ -17,14 +17,14 @@ async function home(){
 
 async function editor(type,id){
  const x=id?ok(await sb.from('activities').select().eq('id',id).single()):null;type=x?x.puzzle.type:type;
- let made=x&&{puzzle:x.puzzle,sol:x.solution},show_=true,sel=-1,timer;const th={...x?.puzzle.theme},cr=type==='cross';
+ let moving=false,drag;let made=x&&{puzzle:x.puzzle,sol:x.solution},show_=true,sel=-1,timer;const th={...x?.puzzle.theme},cr=type==='cross';
  const L=x?x.solution.src.split('\n').filter(l=>l.trim()).map(l=>{const[w,...h]=l.split(':');return{w:w.trim(),h:h.join(':').trim()}}):[{w:'',h:''},{w:'',h:''},{w:'',h:''}];
  const src=()=>L.filter(l=>l.w.trim()).map(l=>l.w+': '+l.h.replace(/\n/g,' ')).join('\n');
  app.innerHTML=`<div class="bar"><input id="t" maxlength="80" placeholder="Título de la actividad" aria-label="Título"><label class="lk"><input type="checkbox" id="lk"> ${ic('lock')} Bloquear al cambiar de ventana</label><button id="save">${ic('save')}Guardar</button></div>
  <div class="edit"><div><div class="box"><h3>${cr?'Palabras y definiciones':'Palabras'}</h3><div id="rows"></div><div class="row"><button id="add">${ic('plus')}Añadir palabra</button><button id="imp" class="alt">Importar una lista</button><span id="count"></span></div></div>
- <details class="box"><summary>Personalizar</summary><label>Instrucciones<input id="sub" maxlength="140"></label><label>Imagen de fondo<input id="bg" type="file" accept="image/*"></label><button id="nobg" class="alt">Quitar fondo</button><div class="two"><label>Color de fondo<input id="c1" type="color" value="#faf8f4"></label><label>Color principal<input id="c2" type="color" value="#3e7a50"></label><label>Casillas<select id="sh"><option value="0px">Cuadradas</option><option value="8px">Redondeadas</option><option value="50%">Circulares</option></select></label><label>Letra<select id="fo"><option value="">Del sistema</option><option value="ui-rounded, 'Comic Sans MS', sans-serif">Divertida</option><option value="Georgia, serif">Clásica</option><option value="ui-monospace, monospace">Máquina</option></select></label></div></details></div>
+ <details class="box"><summary>Personalizar</summary><label>Instrucciones<input id="sub" maxlength="140"></label><label>Imagen de fondo<input id="bg" type="file" accept="image/*"></label><div id="adj"><div class="row"><button id="move" class="alt">Acomodar imagen</button><button id="nobg" class="ghost">Quitar fondo</button></div><label>Acercar<input id="zoom" type="range" min="1" max="3" step="0.05" value="1"></label></div><div class="two"><label>Color de fondo<input id="c1" type="color" value="#faf8f4"></label><label>Color principal<input id="c2" type="color" value="#3e7a50"></label><label>Casillas<select id="sh"><option value="0px">Cuadradas</option><option value="8px">Redondeadas</option><option value="50%">Circulares</option></select></label><label>Letra<select id="fo"><option value="">Del sistema</option><option value="ui-rounded, 'Comic Sans MS', sans-serif">Divertida</option><option value="Georgia, serif">Clásica</option><option value="ui-monospace, monospace">Máquina</option></select></label></div><button id="reset" class="ghost">${ic('sync')}Restablecer diseño</button></details></div>
  <div class="side"><div class="row"><span class="live">Vista previa en tiempo real</span>${cr?'<button id="eye" class="ghost">Ocultar respuestas</button>':''}<button id="regen" class="ghost">${ic('sync')}Regenerar cuadrícula</button></div><p id="msg" role="status"></p><div id="pv" class="box"></div></div></div>`;
- const show=()=>{const v=$('#pv');v.className='box skin';v.innerHTML=(th.sub?`<p>${esc(th.sub)}</p>`:'')+(made?cells(made.puzzle,false,show_&&cr&&made.sol.g)+lists(made.puzzle):'<p>Escribe al menos dos palabras.</p>');skin(v,th);
+ const show=()=>{const v=$('#pv');v.className='box skin'+(moving?' moving':'');$('#adj').hidden=!th.bg;v.innerHTML=(th.sub?`<p>${esc(th.sub)}</p>`:'')+(made?cells(made.puzzle,false,show_&&cr&&made.sol.g)+lists(made.puzzle):'<p>Escribe al menos dos palabras.</p>');skin(v,th);
   const w=sel>=0&&L[sel]&&clean(L[sel].w);if(made&&cr&&w){const k=made.puzzle.clues.find(k=>slot(made.sol.g,k).map(([r,c])=>made.sol.g[r][c]).join('')===w);if(k)slot(made.sol.g,k).forEach(([r,c])=>v.querySelector(`[data-r="${r}"][data-c="${c}"]`).classList.add('mark'))}};
  const gen=()=>{let err;made=null;const P=parse(src());
   if(P.length>30)err=Error('Máximo 30 palabras');else if(P.length>1)for(let i=0;i<30&&!made;i++)try{const l=i||sel<-1?[...P].sort(()=>Math.random()-.5):P;made=cr?cross(l):soup(l,12);made.sol.src=src()}catch(e){err=e}
@@ -40,7 +40,15 @@ async function editor(type,id){
  $('#regen').onclick=()=>{sel=-2;gen();sel=-1};if(cr)$('#eye').onclick=e=>{show_=!show_;e.target.textContent=show_?'Ocultar respuestas':'Ver respuestas';show()};
  $('#t').value=x?.title||'';$('#lk').checked=!!x?.lock;
  [['sub','sub'],['c1','color'],['c2','accent'],['sh','shape'],['fo','font']].forEach(([i,k])=>{const el=$('#'+i);if(th[k]!==undefined)el.value=th[k];el.oninput=()=>{th[k]=el.value;show()}});
- $('#bg').onchange=async e=>{if(e.target.files[0]){th.bg=await load(e.target.files[0],1600,900,450000);show()}};$('#nobg').onclick=()=>{delete th.bg;$('#bg').value='';show()};
+ $('#bg').onchange=async e=>{if(e.target.files[0]){const f=e.target.files[0],b=await createImageBitmap(f),k=Math.min(1,1600/Math.max(b.width,b.height));th.bg=await load(f,Math.round(b.width*k),Math.round(b.height*k),450000);th.x=th.y=50;th.zoom=$('#zoom').value=1;show()}};$('#zoom').value=th.zoom||1;$('#zoom').oninput=e=>{th.zoom=+e.target.value;bgl($('#pv'),th)};
+ $('#move').onclick=e=>{moving=!moving;e.target.textContent=moving?'Listo':'Acomodar imagen';show();if(moving)$('#pv').scrollIntoView({behavior:'smooth',block:'nearest'})};
+ const pv=$('#pv'),cl=v=>Math.max(0,Math.min(100,v));
+ pv.onpointerdown=e=>{if(!moving)return;pv.setPointerCapture(e.pointerId);drag={px:e.clientX,py:e.clientY,x:th.x??50,y:th.y??50}};
+ pv.onpointermove=e=>{if(!drag)return;th.x=cl(drag.x-(e.clientX-drag.px)/pv.clientWidth*100);th.y=cl(drag.y-(e.clientY-drag.py)/pv.clientHeight*100);bgl(pv,th)};
+ pv.onpointerup=pv.onpointercancel=()=>drag=null;
+ $('#reset').onclick=()=>{['bg','x','y','zoom','color','accent','shape','font'].forEach(k=>delete th[k]);moving=false;$('#move').textContent='Acomodar imagen';$('#bg').value='';$('#zoom').value=1;
+  [['c1','#faf8f4'],['c2','#3e7a50'],['sh','0px'],['fo','']].forEach(([i,v])=>{$('#'+i).value=v;$('#'+i).dispatchEvent(new Event('change'))});show();toast('Diseño restablecido')};
+ $('#nobg').onclick=()=>{moving=false;$('#move').textContent='Acomodar imagen';delete th.bg;$('#bg').value='';show()};
  $('#save').onclick=async()=>{clearTimeout(timer);if(!made||made.sol.src!==src())gen();if(!made)return toast($('#msg').textContent||'Faltan palabras');
   if(cr&&parse(src()).some(l=>!l.h))return toast('Cada palabra necesita su definición');
   const row={title:$('#t').value.trim()||'Sin título',puzzle:{...made.puzzle,theme:th},solution:made.sol,lock:$('#lk').checked};
@@ -102,7 +110,8 @@ async function rank(id){
 
 const load=async(file,w,h,max)=>{const b=await createImageBitmap(file),c=document.createElement('canvas'),k=Math.max(w/b.width,h/b.height);c.width=w;c.height=h;
  c.getContext('2d').drawImage(b,(w-b.width*k)/2,(h-b.height*k)/2,b.width*k,b.height*k);let q=.85,u=c.toDataURL('image/jpeg',q);while(u.length>max&&q>.2)u=c.toDataURL('image/jpeg',q-=.1);return u};
-function skin(el,t){const s=el.style;s.cssText='';if(t.accent)s.setProperty('--ac',color(t.accent));if(t.shape)s.setProperty('--r',t.shape);if(t.font)s.fontFamily=t.font;if(t.color)s.backgroundColor=color(t.color);if(pic(t.bg))s.backgroundImage=`url("${t.bg}")`}
+function skin(el,t){const s=el.style;s.cssText='';if(t.accent)s.setProperty('--ac',color(t.accent));if(t.shape)s.setProperty('--r',t.shape);if(t.font)s.fontFamily=t.font;if(t.color)s.backgroundColor=color(t.color);bgl(el,t)}
+function bgl(el,t){el.querySelector(':scope>.bgl')?.remove();if(!pic(t.bg))return;const w=document.createElement('div'),i=document.createElement('i'),pos=`${+(t.x??50)}% ${+(t.y??50)}%`;w.className='bgl';i.style.backgroundImage=`url("${t.bg}")`;i.style.backgroundPosition=i.style.transformOrigin=pos;i.style.transform=`scale(${+t.zoom||1})`;w.append(i);el.prepend(w)}
 function profile(){
  if(!me)return home();const v={name:me.name,avatar:me.avatar,banner:me.banner,color:color(me.color)};
  const draw=()=>{app.innerHTML=`<div style="max-width:46rem;margin:auto"><div class="box profile"><label class="bw">${banner(v)}<span class="chip">${ic('edit')} Imagen</span><input id="fb" class="sr" type="file" accept="image/*"></label>
@@ -132,11 +141,22 @@ function settings(){
  $('#th').onchange=e=>{store('fz-theme',e.target.value);prefs()};$('#an').onchange=e=>{store('fz-anim',e.target.checked?'off':'');prefs()};
  $('#cp').onclick=async()=>{const{error}=await sb.auth.updateUser({password:$('#np').value});$('#msg').textContent=error?error.message:'Contraseña actualizada'}}
 function dropdown(s){s.dataset.dd=1;s.hidden=true;const b=document.createElement('button'),m=document.createElement('div');b.type='button';b.className='dd';m.className='ddm';m.popover='auto';s.after(b,m);
- const label=()=>b.textContent=s.options[s.selectedIndex]?.text||'';label();
+ const label=()=>b.textContent=s.options[s.selectedIndex]?.text||'';label();s.addEventListener('change',label);
  b.onclick=e=>{e.preventDefault();m.innerHTML='';[...s.options].forEach(o=>{const i=document.createElement('button');i.type='button';i.textContent=o.text;i.className=o.selected?'sel_':'';i.onclick=e=>{e.preventDefault();s.value=o.value;label();m.hidePopover();s.dispatchEvent(new Event('input'));s.dispatchEvent(new Event('change'))};m.append(i)});
   m.showPopover();const r=b.getBoundingClientRect();m.style.width=r.width+'px';m.style.left=r.left+'px';m.style.top=(r.bottom+m.offsetHeight+8>innerHeight?r.top-m.offsetHeight-6:r.bottom+6)+'px';m.querySelector('.sel_')?.focus()};
  m.onkeydown=e=>{if(e.key.startsWith('Arrow')){e.preventDefault();const f=document.activeElement;(e.key==='ArrowDown'?f.nextSibling:f.previousSibling)?.focus()}}}
-new MutationObserver(()=>app.querySelectorAll('select:not([data-dd])').forEach(dropdown)).observe(app,{childList:true,subtree:true});
+const SW=['#faf8f4','#ffffff','#1f1d1a','#3e7a50','#7f5789','#c99a30','#0071e3','#5865f2','#af52de','#ff375f','#ff9f0a','#fadd4f','#30d158','#64d2ff','#ffd1dc','#cdeac0','#cfe0ff','#3b2f4a'];
+const hsl=(h,l)=>'#'+[0,8,4].map(n=>{const k=(n+h/30)%12,c=l/100-.7*Math.min(l/100,1-l/100)*Math.max(-1,Math.min(k-3,9-k,1));return Math.round(c*255).toString(16).padStart(2,'0')}).join('');
+function picker(s){s.dataset.cp=1;s.hidden=true;const b=document.createElement('button'),m=document.createElement('div');b.type='button';b.className='dd';m.className='ddm cp';m.popover='auto';s.after(b,m);let dirty;
+ const label=()=>{b.innerHTML=`<span><i class="dot" style="background:${color(s.value)}"></i>${color(s.value).toUpperCase()}</span>`};label();s.addEventListener('change',label);
+ m.innerHTML=`<div class="sw">${SW.map(c=>`<button type="button" style="background:${c}" data-c="${c}" aria-label="${c}"></button>`).join('')}</div><label>Tono<input type="range" class="hue" max="360" value="140"></label><label>Luz<input type="range" class="lum" min="5" max="97" value="45"></label><input class="hex" maxlength="7" aria-label="Código de color">`;
+ const set=c=>{s.value=c;dirty=true;label();m.querySelector('.hex').value=c;s.dispatchEvent(new Event('input'))},done=()=>{if(dirty){dirty=false;s.dispatchEvent(new Event('change'))}};
+ m.querySelector('.sw').onclick=e=>{const c=e.target.dataset.c;if(c){e.preventDefault();set(c);m.hidePopover()}};
+ m.querySelectorAll('[type=range]').forEach(r=>r.oninput=e=>{e.stopPropagation();set(hsl(+m.querySelector('.hue').value,+m.querySelector('.lum').value))});
+ m.querySelector('.hex').oninput=e=>{e.stopPropagation();if(/^#[0-9a-f]{6}$/i.test(e.target.value))set(e.target.value.toLowerCase())};
+ m.addEventListener('toggle',e=>{if(e.newState==='closed')done()});
+ b.onclick=e=>{e.preventDefault();m.querySelector('.hex').value=s.value;m.showPopover();const r=b.getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.max(8,Math.min(r.bottom+6,innerHeight-m.offsetHeight-8))+'px'}}
+new MutationObserver(()=>{app.querySelectorAll('select:not([data-dd])').forEach(dropdown);app.querySelectorAll('input[type=color]:not([data-cp])').forEach(picker)}).observe(app,{childList:true,subtree:true});
 prefs();
 new MutationObserver(()=>app.querySelectorAll('h1:not([data-split])').forEach(t=>{t.dataset.split=1;t.innerHTML=t.textContent.split(' ').map((w,i)=>`<span class="wd" style="--i:${i}">${esc(w)}</span>`).join(' ')})).observe(app,{childList:true,subtree:true});
 
